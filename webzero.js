@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   var BASE = 'https://fedrici.github.io/vzmap/';
+  var AUTORE = 'Emanuele Fedrici';
+  var CONTATTO = ''; /* indirizzo pubblico per correzioni e rimozioni */
   var COLOR = { 4: '#DC2626', 3: '#EA580C', 2: '#CA8A04', 1: '#2563EB' };
   var RADIUS = { 4: 9, 3: 8, 2: 7, 1: 7 };
   var EMOJI = { 4: '🔴', 3: '🟠', 2: '🟡', 1: '🔵' };
@@ -15,6 +17,9 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
 
   var main = $('main') || body;
+  /* edizione pubblica: data-pubblica="bozza" oppure "ok" */
+  var pub = body.dataset.pubblica;
+  if (pub) $$('.media-box, main img').forEach(function (e) { e.remove(); });
   var vet = $('#vetrina-section'), dos = $('#dossiers-section'), extra = $('#extra-section');
   var cards = vet ? $$('.news-card', vet) : [];
   var arts = dos ? $$('.dossier-article', dos) : [];
@@ -191,13 +196,17 @@
   }
   function initMap() {
     map = L.map('native-map', { center: [28, 22], zoom: 2, minZoom: 1, worldCopyJump: true, scrollWheelZoom: false });
-    var osm = false;
-    var tiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 18 });
-    tiles.on('tileerror', function () {
-      if (osm) return; osm = true; map.removeLayer(tiles);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', referrerPolicy: 'no-referrer-when-downgrade', maxZoom: 18 }).addTo(map);
-    });
-    tiles.addTo(map);
+    function osmTiles() { return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', referrerPolicy: 'strict-origin-when-cross-origin', maxZoom: 18 }); }
+    if (pub) osmTiles().addTo(map);
+    else {
+      var osm = false;
+      var tiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 18 });
+      tiles.on('tileerror', function () {
+        if (osm) return; osm = true; map.removeLayer(tiles);
+        osmTiles().addTo(map);
+      });
+      tiles.addTo(map);
+    }
     layer = L.layerGroup().addTo(map);
     apply();
   }
@@ -206,6 +215,16 @@
     var ls = el('script'); ls.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; ls.onload = initMap;
     ls.onerror = function () { $('#native-map').innerHTML = '<div class="vz-map-fallback">Mappa non disponibile senza connessione.</div>'; };
     document.head.appendChild(ls);
+  }
+
+  if (pub) {
+    var ok = pub === 'ok';
+    if (!ok) body.insertBefore(el('div', 'wz-bozza', 'BOZZA DA RIVEDERE · non pubblicare'), body.firstChild);
+    body.appendChild(el('footer', 'wz-legale',
+      '<p><strong>Nota sui contenuti.</strong> Testi elaborati con strumenti di intelligenza artificiale a partire da fonti pubbliche' +
+      (ok ? ' e rivisti da ' + esc(AUTORE) + ', che ne cura la pubblicazione' : '') + '. Possono contenere errori: fanno fede le fonti originali, linkate in ogni notizia. Sintesi e traduzioni non sostituiscono gli articoli citati.</p>' +
+      '<p>I diritti su articoli, marchi e citazioni restano dei rispettivi titolari. Pubblicazione senza scopo di lucro.' +
+      (CONTATTO ? ' Correzioni e richieste di rimozione: <a href="mailto:' + esc(CONTATTO) + '">' + esc(CONTATTO) + '</a>.' : '') + '</p>'));
   }
 
   /* tema: quello scritto nel comando prevale su quello salvato */
